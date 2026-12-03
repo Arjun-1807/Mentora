@@ -202,7 +202,7 @@ def test_callback_stores_tokens_and_consumes_state(client, fake_mongo, configure
     assert user["google_calendar"]["refresh_token"] == "r"
     assert db(fake_mongo)["oauth_states"].count_documents({}) == 0
     assert me(client, token)["calendar_connected"] is True
-    assert client.get("/calendar/status", headers=auth_header(token)).json() == {"connected": True}
+    assert client.get("/calendar/status", headers=auth_header(token)).json()["connected"] is True
 
     # The state is single-use.
     again = client.post("/calendar/callback", json={"code": "the-code", "state": state})
@@ -290,7 +290,7 @@ def test_callback_surfaces_google_errors(client, fake_mongo, configured, monkeyp
 
 def test_status_defaults_to_not_connected(client):
     token = register(client, STARTUP_PAYLOAD)
-    assert client.get("/calendar/status", headers=auth_header(token)).json() == {"connected": False}
+    assert client.get("/calendar/status", headers=auth_header(token)).json()["connected"] is False
 
 
 # --- slots --------------------------------------------------------------------------------
@@ -561,3 +561,201 @@ def test_create_meet_event_requests_a_meet_conference(configured, monkeypatch):
     assert body["conferenceData"]["createRequest"]["conferenceSolutionKey"] == {"type": "hangoutsMeet"}
     assert body["attendees"] == [{"email": "a@example.com"}, {"email": "b@example.com"}]
     assert body["start"]["dateTime"] == "2099-01-05T10:00:00+05:30"
+
+
+# --- the caller's own calendar: list / create / delete ------------------------------
+
+def _startup(client, fake_mongo, connected=True):
+    token = register(client, STARTUP_PAYLOAD)
+    if connected:
+        _connect(fake_mongo, me(client, token)["user_id"])
+    return token
+
+
+RANGE = {"start": "2099-01-01T00:00:00Z", "end": "2099-02-01T00:00:00Z"}
+
+
+def test_map_event_handles_timed_and_all_day():
+    timed = gcal._map_event(
+        {
+            "id": "e1",
+            "summary": "Sync",
+            "start": {"dateTime": "2099-01-05T10:00:00+05:30"},
+            "end": {"dateTime": "2099-01-05T10:30:00+05:30"},
+            "hangoutLink": "https://meet.google.com/abc",
+            "attendees": [{"email": "a@example.com"}, {}],
+            "organizer": {"self": True},
+        }
+    )
+    assert timed["all_day"] is False and timed["meet_link"] == "https://meet.google.com/abc"
+    assert timed["attendees"] == ["a@example.com"] and timed["organizer_self"] is True
+    allday = gcal._map_event({"id": "e2", "start": {"date": "2099-01-06"}, "end": {"date": "2099-01-07"}})
+    assert allday["all_day"] is True and allday["title"] == "(No title)"
+
+
+def test_list_events_requires_auth_and_connection(client, fake_mongo, configured):
+    assert client.get("/calendar/events", params=RANGE).status_code == 401
+    token = _startup(client, fake_mongo, connected=False)
+    response = client.get("/calendar/events", params=RANGE, headers=auth_header(token))
+    assert response.status_code == 403
+    assert response.json()["error"] == "calendar_not_connected"
+
+
+def test_list_events_returns_mapped_events(client, fake_mongo, configured, monkeypatch):
+    token = _startup(client, fake_mongo)
+    seen = {}
+
+    def fake_list(tokens, time_min, time_max):
+        seen["range"] = (time_min, time_max)
+        return [{"id": "e1", "title": "Sync", "start": "2099-01-05T10:00:00+05:30", "end": "2099-01-05T10:30:00+05:30"}]
+
+    monkeypatch.setattr(gcal, "list_events", fake_list)
+    response = client.get("/calendar/events", params=RANGE, headers=auth_header(token))
+    assert response.status_code == 200, response.text
+    assert response.json()["events"][0]["title"] == "Sync"
+    assert seen["range"][0].tzinfo is not None
+
+
+def test_list_events_validates_range(client, fake_mongo, configured):
+    token = _startup(client, fake_mongo)
+    h = auth_header(token)
+    assert client.get("/calendar/events", params={"start": "nope", "end": RANGE["end"]}, headers=h).status_code == 422
+    assert client.get("/calendar/events", params={"start": RANGE["end"], "end": RANGE["start"]}, headers=h).status_code == 422
+    too_long = {"start": "2099-01-01T00:00:00Z", "end": "2099-12-01T00:00:00Z"}
+    assert client.get("/calendar/events", params=too_long, headers=h).status_code == 422
+
+
+def test_list_events_expired_grant_asks_to_reconnect(client, fake_mongo, configured, monkeypatch):
+    token = _startup(client, fake_mongo)
+
+    def boom(*a, **k):
+        raise gcal.CalendarAuthError()
+
+    monkeypatch.setattr(gcal, "list_events", boom)
+    response = client.get("/calendar/events", params=RANGE, headers=auth_header(token))
+    assert response.status_code == 403 and response.json()["error"] == "calendar_not_connected"
+
+
+def _mentor_user(client, fake_mongo, connected=True):
+    token = register(client, MENTOR_PAYLOAD)
+    if connected:
+        _connect(fake_mongo, me(client, token)["user_id"])
+    return token
+
+
+def test_startup_cannot_create_events(client, fake_mongo, configured):
+    token = _startup(client, fake_mongo)
+    response = client.post("/calendar/events", json={**SLOT, "title": "x"}, headers=auth_header(token))
+    assert response.status_code == 403
+
+
+def test_create_event_passes_attendees_and_meet_flag(client, fake_mongo, configured, monkeypatch):
+    token = _mentor_user(client, fake_mongo)
+    captured = {}
+
+    def fake_create(tokens, **kwargs):
+        captured.update(kwargs)
+        return {"event_id": "evt-1", "meet_link": None, "html_link": "https://calendar.google.com/evt-1"}
+
+    monkeypatch.setattr(gcal, "create_meet_event", fake_create)
+    body = {**SLOT, "title": "  Board prep ", "attendees": ["A@Example.com", "a@example.com"], "add_meet": False}
+    response = client.post("/calendar/events", json=body, headers=auth_header(token))
+    assert response.status_code == 200, response.text
+    assert response.json()["title"] == "Board prep"
+    assert captured["attendees"] == ["a@example.com"]
+    assert captured["with_meet"] is False
+    assert captured["summary"] == "Board prep"
+
+
+def test_create_event_rejects_past_and_bad_email(client, fake_mongo, configured):
+    token = _mentor_user(client, fake_mongo)
+    h = auth_header(token)
+    past = {"date": "2000-01-03", "start_time": "10:00", "end_time": "10:30", "title": "x"}
+    assert client.post("/calendar/events", json=past, headers=h).status_code == 422
+    bad = {**SLOT, "title": "x", "attendees": ["not-an-email"]}
+    assert client.post("/calendar/events", json=bad, headers=h).status_code == 422
+
+
+def test_delete_event(client, fake_mongo, configured, monkeypatch):
+    token = _startup(client, fake_mongo)
+    deleted = []
+    monkeypatch.setattr(gcal, "delete_event", lambda tokens, event_id: deleted.append(event_id))
+    response = client.delete("/calendar/events/evt-1", headers=auth_header(token))
+    assert response.status_code == 200 and deleted == ["evt-1"]
+
+
+def test_status_flags_missing_required_scope(client, fake_mongo, configured):
+    token = register(client, STARTUP_PAYLOAD)
+    tokens = {**TOKENS, "scopes": ["https://www.googleapis.com/auth/calendar.readonly"]}
+    _connect(fake_mongo, me(client, token)["user_id"], tokens)
+    body = client.get("/calendar/status", headers=auth_header(token)).json()
+    assert body["connected"] is True and body["needs_reconnect"] is True
+
+
+# --- mentor schedules with an accepted startup ---------------------------------------
+
+@pytest.fixture
+def mentor_flow(client, fake_mongo, configured, monkeypatch):
+    startup_token = register(client, STARTUP_PAYLOAD)
+    startup = me(client, startup_token)
+    mentor_token = register(client, MENTOR_PAYLOAD)
+    mentor = me(client, mentor_token)
+    _connect(fake_mongo, mentor["user_id"])
+    match = insert_match(fake_mongo, user_id=startup["user_id"], mentor_id=mentor["mentor_id"], status="accepted")
+    captured = {}
+
+    def fake_create(tokens, **kwargs):
+        captured.update(kwargs)
+        return {"event_id": "evt-m1", "meet_link": "https://meet.google.com/m-m-m", "html_link": "https://calendar.google.com/evt-m1"}
+
+    monkeypatch.setattr(gcal, "create_meet_event", fake_create)
+    mails = []
+    from app.services import mailer
+
+    monkeypatch.setattr(mailer, "send_email", lambda to, subject, text, html: mails.append((list(to), subject)) or True)
+    return {
+        "client": client, "fake_mongo": fake_mongo, "mentor_token": mentor_token, "startup_token": startup_token,
+        "startup": startup, "mentor": mentor, "match": match, "captured": captured, "mails": mails,
+    }
+
+
+def _schedule(flow, token_key="mentor_token", **over):
+    body = {"match_id": flow["match"]["match_id"], **SLOT, **over}
+    return flow["client"].post("/calendar/mentor/schedule", json=body, headers=auth_header(flow[token_key]))
+
+
+def test_mentor_schedule_invites_startup_updates_match_and_emails(mentor_flow):
+    response = _schedule(mentor_flow)
+    assert response.status_code == 200, response.text
+    assert response.json()["meet_link"] == "https://meet.google.com/m-m-m"
+    assert mentor_flow["captured"]["attendees"] == [STARTUP_PAYLOAD["email"].lower()]
+    assert mentor_flow["captured"]["with_meet"] is True
+    stored = db(mentor_flow["fake_mongo"])["matches"].find_one({"match_id": mentor_flow["match"]["match_id"]})
+    assert stored["status"] == "meeting_scheduled"
+    assert stored["meeting"]["event_id"] == "evt-m1" and stored["meeting"]["scheduled_by"] == "mentor"
+    assert mentor_flow["mails"] == [([STARTUP_PAYLOAD["email"].lower()], mentor_flow["mails"][0][1])]
+    assert "Meeting scheduled" in mentor_flow["mails"][0][1]
+
+
+def test_startup_cannot_use_mentor_schedule(mentor_flow):
+    assert _schedule(mentor_flow, "startup_token").status_code == 403
+
+
+def test_mentor_schedule_requires_accepted_match_and_ownership(mentor_flow):
+    fm = mentor_flow["fake_mongo"]
+    db(fm)["matches"].update_one({"match_id": mentor_flow["match"]["match_id"]}, {"$set": {"status": "pending"}})
+    assert _schedule(mentor_flow).status_code == 409
+    db(fm)["matches"].update_one(
+        {"match_id": mentor_flow["match"]["match_id"]}, {"$set": {"status": "accepted", "mentor_id": "someone-else"}}
+    )
+    assert _schedule(mentor_flow).status_code == 403
+    assert _schedule(mentor_flow, match_id="nope").status_code in (403, 404)
+
+
+def test_mentor_schedule_needs_connected_calendar_and_future_time(mentor_flow):
+    assert _schedule(mentor_flow, date="2000-01-03").status_code == 422
+    db(mentor_flow["fake_mongo"])["users"].update_one(
+        {"_id": ObjectId(mentor_flow["mentor"]["user_id"])}, {"$unset": {"google_calendar": ""}}
+    )
+    response = _schedule(mentor_flow)
+    assert response.status_code == 403 and response.json()["error"] == "calendar_not_connected"

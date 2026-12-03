@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/table";
 import DashboardShell, { useTabParam } from "@/components/dashboard/DashboardShell";
 import HealthLogDialog from "@/components/dashboard/HealthLogDialog";
+import MeetingDetailsDialog from "@/components/meetings/MeetingDetailsDialog";
+import MeetingRequestsPanel from "@/components/meetings/MeetingRequestsPanel";
 import PostMeetingBanner from "@/components/dashboard/PostMeetingBanner";
 import AvailabilityGrid from "@/components/dashboard/AvailabilityGrid";
 import { CalendarStatus } from "@/components/dashboard/CalendarConnect";
@@ -418,6 +420,7 @@ function MentorDashboard() {
   const [reloadKey, setReloadKey] = useState(0);
   const [healthMatch, setHealthMatch] = useState(null);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [detailsMatch, setDetailsMatch] = useState(null);
   // Direction for the request card's exit animation (presentation only).
   const [lastDecision, setLastDecision] = useState(null);
 
@@ -483,16 +486,17 @@ function MentorDashboard() {
     [statsFailed, apiStats, allMatches]
   );
 
-  const pastMeetings = useMemo(
-    () =>
-      allMatches
-        .filter((m) => PAST_SET.has(statusOf(m)))
-        .sort((a, b) => {
-          const t = (m) => new Date(m.meeting?.date || m.updated_at || m.timestamp || 0).getTime() || 0;
-          return t(b) - t(a);
-        }),
-    [allMatches]
-  );
+  // One row per meeting (a match can have several), newest first.
+  const pastMeetings = useMemo(() => {
+    const rows = [];
+    for (const m of allMatches.filter((x) => PAST_SET.has(statusOf(x)))) {
+      const list = m.meetings?.length ? m.meetings : m.meeting ? [m.meeting] : [null];
+      list.forEach((meeting, i) => rows.push({ ...m, meeting, _rowKey: `${matchKey(m)}-${meeting?.event_id || i}` }));
+    }
+    const t = (r) =>
+      new Date(r.meeting?.date ? `${r.meeting.date}T${r.meeting.start_time || "00:00"}` : r.updated_at || r.timestamp || 0).getTime() || 0;
+    return rows.sort((a, b) => t(b) - t(a));
+  }, [allMatches]);
 
   /** Accept/decline with optimistic removal; restores the card on failure. */
   const respond = useCallback(
@@ -576,7 +580,7 @@ function MentorDashboard() {
               {tab === "overview" ? (
                 <>
                   Your mentoring,{" "}
-                  <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+                  <span className="text-gradient-primary">
                     at a glance
                   </span>
                 </>
@@ -710,6 +714,12 @@ function MentorDashboard() {
             </div>
           )}
 
+          {(tab === "requests" || tab === "past") && (
+            <div className="mb-4">
+              <MeetingRequestsPanel onChanged={() => setReloadKey((k) => k + 1)} />
+            </div>
+          )}
+
           {tab === "requests" &&
             (requestsLoading ? (
               <ListSkeleton />
@@ -810,11 +820,20 @@ function MentorDashboard() {
                 <ul className="space-y-3 sm:hidden">
                   {pastMeetings.map((match, i) => (
                     <motion.li
-                      key={matchKey(match) || i}
+                      key={match._rowKey}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.4, ease: EASE_OUT, delay: Math.min(i, 8) * 0.04 }}
-                      className="surface rounded-2xl p-4"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setDetailsMatch(match)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setDetailsMatch(match);
+                        }
+                      }}
+                      className="surface cursor-pointer rounded-2xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -856,12 +875,20 @@ function MentorDashboard() {
                           const domain = match.startup_profile?.domain || "Unknown";
                           return (
                             <motion.tr
-                              key={matchKey(match) || i}
+                              key={match._rowKey}
                               data-slot="table-row"
                               initial={{ opacity: 0, y: 6 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ duration: 0.35, ease: EASE_OUT, delay: Math.min(i, 10) * 0.03 }}
-                              className="border-b border-border transition-colors last:border-0 hover:bg-muted/40"
+                              tabIndex={0}
+                              onClick={() => setDetailsMatch(match)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setDetailsMatch(match);
+                                }
+                              }}
+                              className="cursor-pointer border-b border-border outline-none transition-colors last:border-0 hover:bg-muted/40 focus-visible:bg-muted/40"
                             >
                               <TableCell className="max-w-[16rem] py-3 pl-4">
                                 <span className="flex items-center gap-3">
@@ -908,6 +935,12 @@ function MentorDashboard() {
         </motion.div>
       </AnimatePresence>
 
+      <MeetingDetailsDialog
+        match={detailsMatch}
+        open={!!detailsMatch}
+        onOpenChange={(o) => !o && setDetailsMatch(null)}
+        counterpart={detailsMatch ? startupName(detailsMatch) : null}
+      />
       <HealthLogDialog
         open={healthOpen}
         onOpenChange={setHealthOpen}
