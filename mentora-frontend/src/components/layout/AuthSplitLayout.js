@@ -108,7 +108,7 @@ export default function AuthSplitLayout({ children }) {
           </p>
           <p className="mt-2 max-w-md text-xl font-semibold leading-snug tracking-tight text-foreground lg:text-3xl lg:leading-[1.15]">
             Connecting startups with the mentors who&apos;ve{" "}
-            <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+            <span className="text-gradient-primary">
               been there.
             </span>
           </p>

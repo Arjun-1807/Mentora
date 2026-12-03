@@ -547,7 +547,7 @@ function MentorOnboardingContent() {
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
           {isEditing ? "Edit your" : "Set up your"}{" "}
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-gradient-primary">
             mentor profile
           </span>
         </h1>

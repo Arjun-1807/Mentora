@@ -74,7 +74,7 @@ export default function LoginPage() {
           className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
         >
           Sign in to{" "}
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-gradient-primary">
             Mentora
           </span>
         </FadeIn>
