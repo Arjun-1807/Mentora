@@ -85,7 +85,8 @@ def _stage_matches(profile_stage: str, stage_focus: Optional[str], preferred_sta
     stages.discard("")
     if not stages:
         return False
-    return ALL_STAGES in stages or (bool(profile_stage) and profile_stage in stages)
+    wanted = (profile_stage or "").strip().lower()
+    return ALL_STAGES in stages or (bool(wanted) and wanted in stages)
 
 
 NO_MENTORS_MESSAGE = "No mentor profiles found. Please seed the database."
