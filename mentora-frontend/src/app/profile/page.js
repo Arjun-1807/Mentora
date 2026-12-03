@@ -332,7 +332,7 @@ function ProfilePageContent() {
         title={
           <>
             Here&apos;s what we{" "}
-            <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+            <span className="text-gradient-primary">
               understood
             </span>
           </>

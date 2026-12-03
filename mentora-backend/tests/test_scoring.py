@@ -180,3 +180,14 @@ def test_domain_synonyms_count_as_domain_match(fake_vector_search, startup_domai
     )
     profile = PROFILE.model_copy(update={"domain": startup_domain})
     assert find_matching_mentors(profile)[0].match_score == pytest.approx(expected)
+
+
+def test_stage_match_is_case_insensitive_for_the_startup_stage():
+    """The extracted stage is "MVP" while mentors store "MVP"/"mvp": all must match."""
+    from app.services.mentor_matching import _stage_matches
+
+    assert _stage_matches("MVP", "MVP", ["MVP"]) is True
+    assert _stage_matches("MVP", "mvp", None) is True
+    assert _stage_matches("MVP", None, ["growth", "mvp"]) is True
+    assert _stage_matches("MVP", "growth", ["idea"]) is False
+    assert _stage_matches("idea", "all", None) is True

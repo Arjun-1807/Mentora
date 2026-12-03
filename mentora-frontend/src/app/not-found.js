@@ -39,7 +39,7 @@ export default function NotFound() {
           className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
         >
           This page{" "}
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-gradient-primary">
             wandered off.
           </span>
         </motion.h1>

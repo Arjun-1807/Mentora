@@ -244,7 +244,7 @@ function UploadPageContent() {
         title={
           <>
             Upload your{" "}
-            <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+            <span className="text-gradient-primary">
               pitch deck
             </span>
           </>

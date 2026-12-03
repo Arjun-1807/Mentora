@@ -180,7 +180,7 @@ function CohortContent() {
           <p className="eyebrow mb-2.5">Coordinator</p>
           <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
             Cohort{" "}
-            <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+            <span className="text-gradient-primary">
               overview
             </span>
           </h1>
