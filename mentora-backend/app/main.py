@@ -4,6 +4,7 @@ Mentora backend - FastAPI application entrypoint.
 Run with:
     uvicorn app.main:app --reload --port 8000
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import Any, List
@@ -17,16 +18,26 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.db.mongo import ensure_indexes
-from app.routers import auth, calendar, email, evaluate, extract, feedback, health, match, mentor, stats
+from app.services import fireflies
+from app.services import notetaker as notetaker_service
+from app.routers import auth, calendar, email, evaluate, extract, feedback, health, match, mentor, notetaker, stats
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Create the MongoDB indexes the app relies on (idempotent)."""
+    """Create the MongoDB indexes the app relies on (idempotent) and run the
+    notetaker scheduler (a no-op loop-free state when Fireflies isn't configured)."""
     ensure_indexes()
-    yield
+    task = None
+    if fireflies.is_configured():
+        task = asyncio.create_task(notetaker_service.scheduler_loop())
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
 
 
 app = FastAPI(
@@ -129,6 +140,7 @@ app.include_router(auth.router)
 app.include_router(mentor.router)
 app.include_router(evaluate.router)
 app.include_router(calendar.router)
+app.include_router(notetaker.router)
 app.include_router(health.router)
 app.include_router(stats.router)
 

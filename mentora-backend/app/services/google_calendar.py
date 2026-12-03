@@ -248,6 +248,22 @@ def _meet_link(event: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _map_http_error(exc: Exception, action: str) -> GoogleCalendarError:
+    status = getattr(getattr(exc, "resp", None), "status", None)
+    logger.warning("Google Calendar API error %s: %s", status, exc)
+    if status in (401, 403) and ("insufficient" in str(exc).lower() or status == 401):
+        return CalendarAuthError("Mentora is not allowed to access this calendar; please reconnect it.")
+    return GoogleCalendarError(
+        f"Google Calendar could not {action} (HTTP {status or 'error'}). Please try again shortly."
+    )
+
+
+def _service(tokens: Dict[str, Any]) -> Any:
+    from googleapiclient.discovery import build
+
+    return build("calendar", "v3", credentials=_credentials_from_tokens(tokens), cache_discovery=False)
+
+
 def create_meet_event(
     tokens: Dict[str, Any],
     *,
@@ -257,50 +273,44 @@ def create_meet_event(
     end: datetime,
     time_zone: str,
     attendees: List[str],
+    with_meet: bool = True,
 ) -> Dict[str, Any]:
-    """Create an event with a Google Meet link on the token owner's primary
-    calendar, inviting `attendees` (which puts it on their calendars too).
+    """Create an event (with a Google Meet link unless `with_meet` is False)
+    on the token owner's primary calendar, inviting `attendees` (which puts
+    it on their calendars too).
 
     Returns `{event_id, meet_link, html_link}`.
     """
     from google.auth.exceptions import RefreshError
-    from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
 
-    body = {
+    body: Dict[str, Any] = {
         "summary": summary,
         "description": description,
         "start": {"dateTime": start.isoformat(), "timeZone": time_zone},
         "end": {"dateTime": end.isoformat(), "timeZone": time_zone},
         "attendees": [{"email": email} for email in attendees if email],
-        "conferenceData": {
+        "reminders": {"useDefault": True},
+    }
+    if with_meet:
+        body["conferenceData"] = {
             "createRequest": {
                 "requestId": uuid4().hex,
                 "conferenceSolutionKey": {"type": "hangoutsMeet"},
             }
-        },
-        "reminders": {"useDefault": True},
-    }
+        }
 
     try:
-        service = build("calendar", "v3", credentials=_credentials_from_tokens(tokens), cache_discovery=False)
         event = (
-            service.events()
+            _service(tokens)
+            .events()
             .insert(calendarId="primary", body=body, conferenceDataVersion=1, sendUpdates="all")
             .execute()
         )
     except RefreshError as exc:
         raise CalendarAuthError() from exc
     except HttpError as exc:
-        status = getattr(getattr(exc, "resp", None), "status", None)
-        logger.warning("Google Calendar API error %s: %s", status, exc)
-        if status in (401, 403) and "insufficient" in str(exc).lower():
-            raise CalendarAuthError(
-                "Mentora is not allowed to create events on this calendar; please reconnect it."
-            ) from exc
-        raise GoogleCalendarError(
-            f"Google Calendar could not create the event (HTTP {status or 'error'}). Please try again shortly."
-        ) from exc
+        raise _map_http_error(exc, "create the event") from exc
     except Exception as exc:
         logger.exception("Google Calendar event creation failed")
         raise GoogleCalendarError("Could not reach Google Calendar. Please try again shortly.") from exc
@@ -310,3 +320,75 @@ def create_meet_event(
         "meet_link": _meet_link(event),
         "html_link": event.get("htmlLink"),
     }
+
+
+def _map_event(event: Dict[str, Any]) -> Dict[str, Any]:
+    start = event.get("start") or {}
+    end = event.get("end") or {}
+    all_day = "date" in start and "dateTime" not in start
+    return {
+        "id": event.get("id") or "",
+        "title": event.get("summary") or "(No title)",
+        "start": start.get("dateTime") or start.get("date") or "",
+        "end": end.get("dateTime") or end.get("date") or "",
+        "all_day": all_day,
+        "meet_link": _meet_link(event),
+        "html_link": event.get("htmlLink"),
+        "attendees": [a["email"] for a in event.get("attendees") or [] if a.get("email")],
+        "organizer_self": bool((event.get("organizer") or {}).get("self")),
+    }
+
+
+def list_events(tokens: Dict[str, Any], time_min: datetime, time_max: datetime) -> List[Dict[str, Any]]:
+    """Events on the token owner's primary calendar in [time_min, time_max),
+    recurring events expanded, soonest first. Cancelled events are skipped."""
+    from google.auth.exceptions import RefreshError
+    from googleapiclient.errors import HttpError
+
+    results: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    try:
+        service = _service(tokens)
+        for _ in range(5):  # hard cap: 5 pages x 250 events
+            response = (
+                service.events()
+                .list(
+                    calendarId="primary",
+                    timeMin=time_min.isoformat(),
+                    timeMax=time_max.isoformat(),
+                    singleEvents=True,
+                    orderBy="startTime",
+                    maxResults=250,
+                    pageToken=page_token,
+                )
+                .execute()
+            )
+            results.extend(_map_event(e) for e in response.get("items") or [] if e.get("status") != "cancelled")
+            page_token = response.get("nextPageToken")
+            if not page_token:
+                break
+    except RefreshError as exc:
+        raise CalendarAuthError() from exc
+    except HttpError as exc:
+        raise _map_http_error(exc, "load your events") from exc
+    except Exception as exc:
+        logger.exception("Google Calendar event listing failed")
+        raise GoogleCalendarError("Could not reach Google Calendar. Please try again shortly.") from exc
+    return results
+
+
+def delete_event(tokens: Dict[str, Any], event_id: str) -> None:
+    from google.auth.exceptions import RefreshError
+    from googleapiclient.errors import HttpError
+
+    try:
+        _service(tokens).events().delete(calendarId="primary", eventId=event_id, sendUpdates="all").execute()
+    except RefreshError as exc:
+        raise CalendarAuthError() from exc
+    except HttpError as exc:
+        if getattr(getattr(exc, "resp", None), "status", None) in (404, 410):
+            return  # already gone
+        raise _map_http_error(exc, "delete the event") from exc
+    except Exception as exc:
+        logger.exception("Google Calendar event deletion failed")
+        raise GoogleCalendarError("Could not reach Google Calendar. Please try again shortly.") from exc

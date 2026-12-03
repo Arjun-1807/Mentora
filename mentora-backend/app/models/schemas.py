@@ -522,6 +522,8 @@ class CalendarCallbackResponse(BaseModel):
 
 class CalendarStatusResponse(BaseModel):
     connected: bool
+    scopes: List[str] = Field(default_factory=list)
+    needs_reconnect: bool = False
 
 
 class BookingSlot(_TimeRange):
@@ -555,6 +557,59 @@ class BookingResponse(BaseModel):
     title: str
     start: str
     end: str
+
+
+class CalendarEvent(BaseModel):
+    id: str
+    title: str
+    start: str
+    end: str
+    all_day: bool = False
+    meet_link: Optional[str] = None
+    html_link: Optional[str] = None
+    attendees: List[str] = Field(default_factory=list)
+    organizer_self: bool = False
+    notetaker: Optional[str] = None
+
+
+class CalendarEventsResponse(BaseModel):
+    events: List[CalendarEvent]
+
+
+class CreateEventRequest(BookingSlot):
+    title: str = Field(..., min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=MAX_BOOKING_DESCRIPTION_LENGTH)
+    attendees: List[EmailStr] = Field(default_factory=list, max_length=50)
+    add_meet: bool = True
+    notetaker: bool = False
+
+    @field_validator("title")
+    @classmethod
+    def _strip_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("title must not be blank")
+        return value
+
+
+class MentorScheduleRequest(BookingSlot):
+    """A mentor schedules a meeting with a startup they accepted."""
+
+    match_id: str = Field(..., min_length=1, description="The uuid match_id of an accepted match")
+    title: Optional[str] = Field(default=None, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=MAX_BOOKING_DESCRIPTION_LENGTH)
+    notetaker: bool = False
+
+
+class CreateEventResponse(BaseModel):
+    success: bool
+    event_id: str
+    meet_link: Optional[str] = None
+    html_link: Optional[str] = None
+    title: str
+    start: str
+    end: str
+    notetaker: Optional[str] = None
 
 
 # --- Startup health score ------------------------------------------------------
