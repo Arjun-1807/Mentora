@@ -128,14 +128,14 @@ const HEADLINE = [
 
 function Hero() {
   return (
-    <section className="relative px-4 pb-16 pt-10 sm:px-6 sm:pt-16">
+    <section className="hero-surface relative -mt-20 px-4 pb-20 pt-32 sm:px-6 sm:pt-40">
       <Stagger className="mx-auto flex max-w-4xl flex-col items-center text-center" stagger={0.1}>
         <FadeIn>
           <Link
             href="/register"
-            className="group inline-flex items-center gap-2 rounded-full border border-border bg-card/60 py-1 pl-1 pr-3 text-xs font-medium text-muted-foreground shadow-soft backdrop-blur transition-colors hover:border-primary/40 hover:text-foreground"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 py-1 pl-1 pr-3 text-xs font-medium text-white/75 backdrop-blur transition-colors hover:border-white/30 hover:text-white"
           >
-            <span className="rounded-full bg-primary/12 px-2 py-0.5 text-primary">New</span>
+            <span className="rounded-full bg-cta px-2 py-0.5 text-cta-foreground">New</span>
             Book mentors straight into Google Calendar
             <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </Link>
@@ -144,7 +144,7 @@ function Hero() {
         <motion.h1
           aria-label="Find the mentor who's already been there."
           variants={containerVariants(0.06, 0.15)}
-          className="mt-7 text-[clamp(2.6rem,7vw,5.25rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground"
+          className="mt-7 text-[clamp(2.6rem,7vw,5.25rem)] font-medium leading-[1.1] tracking-[-0.02em] text-white"
         >
           {HEADLINE.map((word, i) => (
             <motion.span
@@ -154,7 +154,7 @@ function Hero() {
               className={cn(
                 "inline-block",
                 word.accent &&
-                  "font-display text-[1.1em] font-normal italic tracking-[-0.01em] text-gradient-primary pr-[0.06em]"
+                  "text-[oklch(0.8_0.11_250)]"
               )}
             >
               {word.text}
@@ -165,7 +165,7 @@ function Hero() {
 
         <FadeIn
           as="p"
-          className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
+          className="mt-6 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg"
         >
           Upload your pitch deck. Mentora reads it, ranks 500+ domain experts by real fit, drafts the
           intro and books the call — in under a minute.
@@ -173,7 +173,7 @@ function Hero() {
 
         <FadeIn className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
           <Magnetic className="w-full sm:w-auto">
-            <Button size="xl" className="w-full sm:w-auto" render={<Link href="/upload" />}>
+            <Button size="xl" variant="cta" className="w-full sm:w-auto" render={<Link href="/upload" />}>
               Get matched
               <ArrowRight
                 className="transition-transform duration-300 group-hover/button:translate-x-1"
@@ -184,7 +184,7 @@ function Hero() {
           <Button
             size="xl"
             variant="outline"
-            className="w-full sm:w-auto"
+            className="w-full border-white/20 bg-white/8 text-white hover:border-white/35 hover:bg-white/15 hover:text-white sm:w-auto"
             render={<Link href="/register?role=mentor" />}
           >
             I&apos;m a mentor
@@ -206,7 +206,7 @@ function Stats() {
       <Stagger
         inView
         as="dl"
-        className="mx-auto grid max-w-5xl grid-cols-2 gap-px overflow-hidden rounded-3xl border border-border bg-border md:grid-cols-4"
+        className="mx-auto grid max-w-5xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-4"
       >
         {STATS.map((stat) => (
           <FadeIn
@@ -230,11 +230,11 @@ function SectionHeading({ id, eyebrow, title, accent, description }) {
       <p className="eyebrow">{eyebrow}</p>
       <h2
         id={id}
-        className="mt-4 text-3xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl"
+        className="mt-4 text-3xl font-medium tracking-[-0.02em] text-foreground sm:text-[2.75rem] sm:leading-[1.1]"
       >
         {title}{" "}
         {accent && (
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-primary">
             {accent}
           </span>
         )}
@@ -252,7 +252,7 @@ function HowItWorks() {
   const progress = useTransform(scrollYProgress, [0, 1], [0, 1]);
 
   return (
-    <section className="px-4 py-24 sm:px-6" aria-labelledby="how-heading">
+    <section className="border-t border-dashed border-border px-4 py-24 sm:px-6" aria-labelledby="how-heading">
       <SectionHeading
         id="how-heading"
         eyebrow="How it works"
@@ -305,7 +305,7 @@ function HowItWorks() {
 
 function Features() {
   return (
-    <section className="px-4 py-24 sm:px-6" aria-labelledby="features-heading">
+    <section className="border-t border-dashed border-border px-4 py-24 sm:px-6" aria-labelledby="features-heading">
       <SectionHeading
         id="features-heading"
         eyebrow="Features"
@@ -343,7 +343,7 @@ function Features() {
 
 function Roles() {
   return (
-    <section className="px-4 py-24 sm:px-6" aria-labelledby="roles-heading">
+    <section className="border-t border-dashed border-border px-4 py-24 sm:px-6" aria-labelledby="roles-heading">
       <SectionHeading
         id="roles-heading"
         eyebrow="Built for the whole ecosystem"
@@ -387,10 +387,10 @@ function Roles() {
 function FinalCta() {
   return (
     <section className="px-4 pb-24 pt-8 sm:px-6">
-      <Reveal className="relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-primary/25 px-6 py-16 text-center sm:px-12 sm:py-20">
+      <Reveal className="relative mx-auto max-w-5xl overflow-hidden rounded-2xl border border-white/10 px-6 py-16 text-center sm:px-12 sm:py-20">
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_28%,var(--card)),var(--card)_70%)]"
+          className="hero-surface absolute inset-0 -z-10"
         />
         <div
           aria-hidden="true"
@@ -398,22 +398,22 @@ function FinalCta() {
         />
         <motion.div
           aria-hidden="true"
-          className="absolute -bottom-24 left-1/2 -z-10 h-48 w-[60%] -translate-x-1/2 rounded-full bg-spark/25 blur-[80px]"
+          className="absolute -bottom-24 left-1/2 -z-10 h-48 w-[60%] -translate-x-1/2 rounded-full bg-cta/20 blur-[80px]"
           animate={{ opacity: [0.5, 0.9, 0.5] }}
           transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
         />
-        <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
+        <h2 className="mx-auto max-w-2xl text-3xl font-medium tracking-[-0.02em] text-white sm:text-[2.75rem] sm:leading-[1.1]">
           Your next mentor is{" "}
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-[oklch(0.8_0.11_250)]">
             one upload away.
           </span>
         </h2>
-        <p className="mx-auto mt-5 max-w-md text-base text-muted-foreground">
+        <p className="mx-auto mt-5 max-w-md text-base text-white/70">
           Drop your deck in, see your top five matches, and send the first intro today.
         </p>
         <div className="mt-9 flex justify-center">
           <Magnetic>
-            <Button size="xl" render={<Link href="/upload" />}>
+            <Button size="xl" variant="cta" render={<Link href="/upload" />}>
               Upload your deck
               <ArrowRight
                 className="transition-transform duration-300 group-hover/button:translate-x-1"

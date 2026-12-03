@@ -185,7 +185,7 @@ export default function RegisterPage() {
           className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
         >
           Create your{" "}
-          <span className="font-display text-[1.1em] font-normal italic text-gradient-primary">
+          <span className="text-gradient-primary">
             account
           </span>
         </FadeIn>

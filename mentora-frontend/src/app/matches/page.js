@@ -27,7 +27,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import EmailDialog from "@/components/matches/EmailDialog";
-import BookingSection from "@/components/matches/BookingSection";
 import MeetingCard from "@/components/matches/MeetingCard";
 import {
   mergeLiveStatuses,
@@ -162,11 +161,6 @@ function MatchesPageContent() {
     [updateMatch]
   );
 
-  const markBooked = useCallback(
-    (match, meeting) => updateMatch(match, () => ({ status: "meeting_scheduled", meeting })),
-    [updateMatch]
-  );
-
   const visible = useMemo(() => {
     if (!Array.isArray(matches)) return [];
     const top = matches.slice(0, TOP_N).map((m, i) => ({ ...m, _rank: i + 1 }));
@@ -265,7 +259,7 @@ function MatchesPageContent() {
           title={
             <>
               Your top mentor{" "}
-              <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+              <span className="text-gradient-primary">
                 matches
               </span>
             </>
@@ -467,7 +461,10 @@ function MatchesPageContent() {
                         </div>
 
                         {status === "accepted" && (
-                          <BookingSection match={match} onBooked={markBooked} />
+                          <p className="mt-4 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
+                            {match.name || "Your mentor"} accepted. They will schedule the meeting: you&apos;ll get
+                            a calendar invite and an email as soon as they do.
+                          </p>
                         )}
                         {showMeeting && (
                           <div className="mt-4">

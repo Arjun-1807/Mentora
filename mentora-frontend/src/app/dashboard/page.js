@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BarChart3,
   CalendarCheck,
+  CalendarPlus,
   CheckCircle2,
   ClipboardCheck,
   FileUp,
@@ -52,6 +53,8 @@ import { LogoMark } from "@/components/brand/Logo";
 import DashboardShell, { useTabParam } from "@/components/dashboard/DashboardShell";
 import HealthScoreCard from "@/components/dashboard/HealthScoreCard";
 import HealthLogDialog from "@/components/dashboard/HealthLogDialog";
+import MeetingDetailsDialog from "@/components/meetings/MeetingDetailsDialog";
+import RequestMeetingDialog from "@/components/meetings/RequestMeetingDialog";
 import PostMeetingBanner from "@/components/dashboard/PostMeetingBanner";
 import CalendarConnectCard from "@/components/dashboard/CalendarConnect";
 import MetricsPanel from "@/components/dashboard/MetricsPanel";
@@ -67,6 +70,7 @@ import {
   getAllMatches,
   getDashboardStats,
   getFeedbackSummary,
+  getMeetingRequests,
   listMentors,
   logFeedback,
 } from "@/lib/api";
@@ -76,6 +80,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "matches", label: "Matches", icon: ListChecks },
+  { id: "meetings", label: "Meetings", icon: CalendarCheck },
   { id: "metrics", label: "Metrics", icon: BarChart3 },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
@@ -88,6 +93,10 @@ const TAB_COPY = {
   matches: {
     title: "Matches",
     description: "Every mentor match, its status, and how each one turned out.",
+  },
+  meetings: {
+    title: "Meetings",
+    description: "Previous meetings with their notes, and requests for new ones.",
   },
   metrics: {
     title: "Metrics",
@@ -617,6 +626,127 @@ function OutcomeButton({ match, name, done, onLog }) {
   );
 }
 
+/** Previous meetings (click for date, time and notes) plus requesting a new one. */
+function MeetingsTab({ matches, loading, error, nameOf, onRetry }) {
+  const [details, setDetails] = useState(null);
+  const [requesting, setRequesting] = useState(false);
+  const [requests, setRequests] = useState([]);
+
+  const loadRequests = useCallback(() => {
+    getMeetingRequests()
+      .then((res) => setRequests(res?.requests || []))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    loadRequests();
+  }, [loadRequests]);
+
+  const mentors = useMemo(
+    () =>
+      matches
+        .filter((m) => m.status === "accepted" || m.status === "meeting_scheduled")
+        .map((m) => ({ match_id: m.match_id, name: nameOf(m, "Your mentor") })),
+    [matches, nameOf]
+  );
+  // One entry per meeting (a match can have several), newest first.
+  const meetings = useMemo(() => {
+    const rows = [];
+    for (const m of matches) {
+      const list = m.meetings?.length ? m.meetings : m.meeting ? [m.meeting] : [];
+      list.forEach((meeting, i) => rows.push({ ...m, meeting, _rowKey: `${m.match_id}-${meeting.event_id || i}` }));
+    }
+    return rows.sort((a, b) =>
+      `${b.meeting.date}${b.meeting.start_time}`.localeCompare(`${a.meeting.date}${a.meeting.start_time}`)
+    );
+  }, [matches]);
+  const open = requests.filter((r) => r.status !== "accepted");
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Your meetings with mentors. Select one to see its date, time and notes.</p>
+        <Button type="button" onClick={() => setRequesting(true)}>
+          <CalendarPlus aria-hidden="true" />
+          Request a meeting
+        </Button>
+      </div>
+
+      {open.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Requests</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {open.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{r.mentor_name || "Your mentor"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {dateLabel(r.date)} · {r.start_time} – {r.end_time}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                    r.status === "pending" ? "bg-primary/12 text-primary" : "bg-destructive/10 text-destructive"
+                  )}
+                >
+                  {r.status === "pending" ? "Awaiting mentor" : "Declined"}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {loading ? (
+        <ListSkeleton />
+      ) : error ? (
+        <InlineError message={error}>
+          <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+            Try again
+          </Button>
+        </InlineError>
+      ) : meetings.length === 0 ? (
+        <StateCard
+          icon={CalendarCheck}
+          title="No meetings yet"
+          description="Once a mentor accepts your match, request a meeting. Past meetings and their notes show up here."
+        />
+      ) : (
+        <ul className="space-y-2">
+          {meetings.map((m) => (
+            <li key={m._rowKey}>
+              <button
+                type="button"
+                onClick={() => setDetails(m)}
+                className="surface flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-foreground">{m.meeting.title || nameOf(m, "Your mentor")}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {nameOf(m, "Your mentor")} · {dateLabel(m.meeting.date)}
+                    {m.meeting.start_time ? ` · ${m.meeting.start_time}` : ""}
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <MeetingDetailsDialog
+        match={details}
+        open={!!details}
+        onOpenChange={(o) => !o && setDetails(null)}
+        counterpart={details ? nameOf(details, "your mentor") : null}
+      />
+      <RequestMeetingDialog open={requesting} onOpenChange={setRequesting} mentors={mentors} onRequested={loadRequests} />
+    </div>
+  );
+}
+
 function MatchesTab({ matches, loading, error, nameOf, onRetry, onLog }) {
   if (loading || error || matches.length === 0) {
     return (
@@ -927,7 +1057,7 @@ function StartupDashboard() {
                 {firstName ? (
                   <>
                     ,{" "}
-                    <span className="font-display text-[1.12em] font-normal italic text-gradient-primary">
+                    <span className="text-gradient-primary">
                       {firstName}
                     </span>
                   </>
@@ -1007,6 +1137,15 @@ function StartupDashboard() {
                 setFeedbackMatch(m);
                 setFeedbackOpen(true);
               }}
+            />
+          )}
+          {tab === "meetings" && (
+            <MeetingsTab
+              matches={matches}
+              loading={matchesLoading}
+              error={matchesError}
+              nameOf={nameOf}
+              onRetry={() => setReloadKey((k) => k + 1)}
             />
           )}
           {tab === "metrics" && <MetricsPanel />}

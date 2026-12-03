@@ -51,6 +51,14 @@ def get_meeting_notes_collection() -> Collection:
     return get_database()[settings.MONGODB_MEETING_NOTES_COLLECTION]
 
 
+def get_meetings_collection() -> Collection:
+    return get_database()[settings.MONGODB_MEETINGS_COLLECTION]
+
+
+def get_meeting_requests_collection() -> Collection:
+    return get_database()["meeting_requests"]
+
+
 def _safe_create_index(collection: Collection, keys: list, **kwargs) -> None:
     """Create one index, logging (not raising) on failure.
 
@@ -128,6 +136,16 @@ def ensure_indexes() -> None:
     )
     _safe_create_index(meeting_notes, [("match_id", ASCENDING)], name="match_id")
 
+    meetings = get_meetings_collection()
+    _safe_create_index(meetings, [("created_by", ASCENDING), ("start", DESCENDING)], name="created_by_start")
+    _safe_create_index(meetings, [("participants", ASCENDING)], name="participants")
+    _safe_create_index(meetings, [("status", ASCENDING), ("start", ASCENDING)], name="status_start")
+    _safe_create_index(meetings, [("event_id", ASCENDING)], name="event_id")
+
+    requests_col = get_meeting_requests_collection()
+    _safe_create_index(requests_col, [("mentor_user_id", ASCENDING), ("status", ASCENDING)], name="mentor_status")
+    _safe_create_index(requests_col, [("startup_user_id", ASCENDING), ("created_at", DESCENDING)], name="startup_created")
+
     logger.info(
-        "MongoDB index creation attempted for users/matches/feedback/oauth_states/meeting_notes"
+        "MongoDB index creation attempted for users/matches/feedback/oauth_states/meeting_notes/meetings"
     )

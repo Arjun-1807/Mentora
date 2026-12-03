@@ -431,6 +431,85 @@ export function isCalendarNotConnected(err) {
   );
 }
 
+/**
+ * The signed-in user's own Google Calendar events between two Dates (or ISO
+ * strings). Resolves to `{events: [{id, title, start, end, all_day, meet_link,
+ * html_link, attendees, organizer_self, notetaker}]}`. A disconnected calendar
+ * answers 403 `calendar_not_connected` (see `isCalendarNotConnected`).
+ */
+export function getCalendarEvents(start, end) {
+  const qs = new URLSearchParams({
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+  });
+  return request(`/calendar/events?${qs}`, { method: "GET" });
+}
+
+/**
+ * Creates an event on the user's Google Calendar.
+ * `{title, date: "YYYY-MM-DD", start_time, end_time, attendees: [email], description?, add_meet?, notetaker?}`
+ */
+export function createCalendarEvent({ title, date, start_time, end_time, attendees = [], description = "", add_meet = true, notetaker = false }) {
+  return request("/calendar/events", {
+    method: "POST",
+    body: { title, date, start_time, end_time, attendees, description, add_meet, notetaker },
+  });
+}
+
+export function deleteCalendarEvent(eventId) {
+  return request(`/calendar/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+}
+
+/**
+ * Mentor only: schedules a Google Meet with a startup they accepted. The
+ * startup is invited (the event lands on their Google Calendar) and emailed.
+ * `{match_id, date: "YYYY-MM-DD", start_time, end_time, title?, description?, notetaker?}`
+ */
+export function scheduleMentorMeeting({ match_id, date, start_time, end_time, title = "", description = "", notetaker = false }) {
+  return request("/calendar/mentor/schedule", {
+    method: "POST",
+    body: { match_id, date, start_time, end_time, title, description, notetaker },
+  });
+}
+
+/* ------------------------------------------------------- meeting requests */
+
+/** Startup asks its accepted mentor for a meeting: `{match_id, date, start_time, end_time, message?}`. */
+export function createMeetingRequest({ match_id, date, start_time, end_time, message = "" }) {
+  return request("/meeting-requests", { method: "POST", body: { match_id, date, start_time, end_time, message } });
+}
+
+/** `{requests: [{id, match_id, status: pending|accepted|declined, date, start_time, end_time, ...}]}` */
+export function getMeetingRequests() {
+  return request("/meeting-requests", { method: "GET" });
+}
+
+/** Mentor accepts: the Google Calendar event is created and the startup invited. */
+export function acceptMeetingRequest(id, { notetaker = false } = {}) {
+  return request(`/meeting-requests/${encodeURIComponent(id)}/accept`, { method: "POST", body: { notetaker } });
+}
+
+export function declineMeetingRequest(id, reason = "") {
+  return request(`/meeting-requests/${encodeURIComponent(id)}/decline`, { method: "POST", body: { reason } });
+}
+
+/* ------------------------------------------------------ Mentora Notetaker */
+
+/** `{meetings: [{id, title, start, end, status, participants, notes, emailed, ...}]}` the user created or was invited to. */
+export function getNotetakerMeetings() {
+  return request("/notetaker/meetings", { method: "GET" });
+}
+
+/** One meeting incl. `notes` ({summary, key_points, decisions, action_items}) and `transcript`. */
+export function getNotetakerMeeting(id) {
+  return request(`/notetaker/meetings/${encodeURIComponent(id)}`, { method: "GET" });
+}
+
+/** Organizer only: email the notes to all participants again. */
+export function resendMeetingNotes(id) {
+  return request(`/notetaker/meetings/${encodeURIComponent(id)}/resend`, { method: "POST" });
+}
+
 /* ----------------------------------------------------------- health score */
 
 /**

@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     MONGODB_USERS_COLLECTION: str = "users"
     MONGODB_OAUTH_STATES_COLLECTION: str = "oauth_states"
     MONGODB_MEETING_NOTES_COLLECTION: str = "meeting_notes"
+    MONGODB_MEETINGS_COLLECTION: str = "meetings"
 
     # Embeddings
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-base-en-v1.5"
@@ -70,6 +71,21 @@ class Settings(BaseSettings):
     LOGIN_RATE_WINDOW_SECONDS: int = 300
     LLM_RATE_LIMIT: int = 20            # /extract + /email calls per window, per user
     LLM_RATE_WINDOW_SECONDS: int = 3600
+
+    # Mentora Notetaker (Fireflies.ai bot + Groq notes). Off unless a key is set.
+    NOTETAKER_ENABLED: bool = True
+    FIREFLIES_API_KEY: str = ""
+    FIREFLIES_WEBHOOK_SECRET: str = ""
+    NOTETAKER_JOIN_LEAD_SECONDS: int = 120  # send the bot this long before the start time
+    NOTETAKER_POLL_SECONDS: int = 30
+
+    # Outgoing email (meeting notes) via Gmail SMTP + Google App Password.
+    # Without both credentials emails are only logged, never sent.
+    GMAIL_USER: str = ""
+    GMAIL_APP_PASSWORD: str = ""
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 465
+    EMAIL_FROM_NAME: str = "Mentora Notetaker"
 
     # Google Calendar (OAuth 2.0 web client). Leave the id/secret empty to
     # disable the calendar endpoints (they then answer 503).

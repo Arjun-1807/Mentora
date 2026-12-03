@@ -120,6 +120,26 @@ Never commit `.env` — it's already excluded via `.gitignore`.
 Both the startup and the mentor must connect their calendar (dashboard →
 "Connect Google Calendar") before a meeting can be booked.
 
+### Mentora Notetaker (optional)
+
+A Fireflies.ai bot joins Meet events created in Mentora (calendar popup with
+the "Mentora Notetaker" switch, and `/calendar/book`), Groq writes structured
+notes from the transcript, and every participant gets them by email.
+
+```
+FIREFLIES_API_KEY=<Fireflies -> Integrations -> Fireflies API>
+FIREFLIES_WEBHOOK_SECRET=<any random string, also set in the Fireflies dashboard>
+GMAIL_USER=<gmail address>
+GMAIL_APP_PASSWORD=<16-char Google App Password>
+```
+
+In the Fireflies dashboard (Developer settings) set the webhook to
+`POST <public backend URL>/notetaker/webhook` (use ngrok locally) with the
+same secret. Without `GMAIL_*` the notes email is only logged. The scheduler
+runs inside the API process, so run a single worker. Free-tier limits: 3 bot
+joins per 20 minutes and a small daily API quota; the bot appears as a
+Fireflies notetaker and may need admitting from the Meet lobby.
+
 ## 3. Create the MongoDB Atlas Vector Search index
 
 The app queries a `mentors` collection (in the `mentora` database) using
