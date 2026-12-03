@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Logo from "@/components/brand/Logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import CalendarPopover from "@/components/calendar/CalendarPopover";
 import { SPRING } from "@/components/motion";
 import { useAuth } from "@/hooks/use-auth";
 import { getUserEmail, getUserRole } from "@/lib/storage";
@@ -29,9 +30,16 @@ const ROLE_LINKS = {
   startup: [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/upload", label: "Upload Deck" },
+    { href: "/meetings", label: "Meetings" },
   ],
-  mentor: [{ href: "/mentor/dashboard", label: "My Dashboard" }],
-  coordinator: [{ href: "/coordinator/cohort", label: "Cohort" }],
+  mentor: [
+    { href: "/mentor/dashboard", label: "My Dashboard" },
+    { href: "/meetings", label: "Meetings" },
+  ],
+  coordinator: [
+    { href: "/coordinator/cohort", label: "Cohort" },
+    { href: "/meetings", label: "Meetings" },
+  ],
 };
 
 export function isNavbarHidden(pathname) {
@@ -71,6 +79,9 @@ export default function Navbar() {
 
   if (isNavbarHidden(pathname)) return null;
 
+  // Over the landing page's dark hero (until the bar condenses) text turns light.
+  const onDark = pathname === "/" && !scrolled;
+
   const signedIn = status === "signed-in";
   const role = stored.role || user?.role || "startup";
   const links = ROLE_LINKS[role] || ROLE_LINKS.startup;
@@ -102,7 +113,7 @@ export default function Navbar() {
               : "max-w-6xl border border-transparent bg-transparent"
           )}
         >
-          <Logo />
+          <Logo className={onDark ? "[&_span:last-child]:text-white" : undefined} />
 
           {signedIn ? (
             <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
@@ -121,8 +132,8 @@ export default function Navbar() {
                         className={cn(
                           "relative z-10 block rounded-full px-3.5 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                           active || hovered === link.href
-                            ? "text-foreground"
-                            : "text-muted-foreground"
+                            ? onDark ? "text-white" : "text-foreground"
+                            : onDark ? "text-white/70" : "text-muted-foreground"
                         )}
                       >
                         {link.label}
@@ -134,7 +145,7 @@ export default function Navbar() {
                           aria-hidden="true"
                           className={cn(
                             "absolute inset-0 rounded-full",
-                            active ? "bg-primary/12 ring-1 ring-primary/20" : "bg-muted"
+                            active ? (onDark ? "bg-white/15" : "bg-primary/12 ring-1 ring-primary/20") : (onDark ? "bg-white/10" : "bg-muted")
                           )}
                         />
                       )}
@@ -143,7 +154,8 @@ export default function Navbar() {
                 })}
               </ul>
 
-              <ThemeToggle />
+              <CalendarPopover className={onDark ? "text-white/80 hover:bg-white/10 hover:text-white" : undefined} />
+              <ThemeToggle className={onDark ? "text-white/80 hover:bg-white/10 hover:text-white" : undefined} />
 
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -192,11 +204,15 @@ export default function Navbar() {
               aria-label="Main"
               className={cn("flex items-center gap-1", status === "loading" && "invisible")}
             >
-              <ThemeToggle />
-              <Button variant="ghost" className="hidden sm:inline-flex" render={<Link href="/login" />}>
+              <ThemeToggle className={onDark ? "text-white/80 hover:bg-white/10 hover:text-white" : undefined} />
+              <Button
+                variant="ghost"
+                className={cn("hidden sm:inline-flex", onDark && "text-white/80 hover:bg-white/10 hover:text-white")}
+                render={<Link href="/login" />}
+              >
                 Sign in
               </Button>
-              <Button className="rounded-full pr-3" render={<Link href="/register" />}>
+              <Button variant="cta" className="pr-3" render={<Link href="/register" />}>
                 Get started
                 <ArrowRight
                   className="transition-transform group-hover/button:translate-x-0.5"

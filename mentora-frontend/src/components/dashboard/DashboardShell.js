@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { initialsOf } from "@/components/dashboard/helpers";
 import Logo from "@/components/brand/Logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import CalendarPopover from "@/components/calendar/CalendarPopover";
 import { SPRING } from "@/components/motion";
 
 /**
@@ -44,6 +45,7 @@ function UserFooter({ email, onSignOut, compact = false }) {
   if (compact) {
     return (
       <div className="flex items-center gap-1">
+        <CalendarPopover />
         <ThemeToggle />
         <Button
           type="button"
@@ -75,7 +77,10 @@ function UserFooter({ email, onSignOut, compact = false }) {
         </p>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-        <ThemeToggle className="size-8" />
+        <div className="flex items-center gap-1">
+          <CalendarPopover className="size-8" />
+          <ThemeToggle className="size-8" />
+        </div>
         <Button type="button" variant="ghost" size="sm" onClick={onSignOut} className="shrink-0">
           <LogOut aria-hidden="true" />
           Sign out
