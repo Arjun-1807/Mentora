@@ -472,6 +472,27 @@ export function scheduleMentorMeeting({ match_id, date, start_time, end_time, ti
   });
 }
 
+/* ------------------------------------------------------- meeting requests */
+
+/** Startup asks its accepted mentor for a meeting: `{match_id, date, start_time, end_time, message?}`. */
+export function createMeetingRequest({ match_id, date, start_time, end_time, message = "" }) {
+  return request("/meeting-requests", { method: "POST", body: { match_id, date, start_time, end_time, message } });
+}
+
+/** `{requests: [{id, match_id, status: pending|accepted|declined, date, start_time, end_time, ...}]}` */
+export function getMeetingRequests() {
+  return request("/meeting-requests", { method: "GET" });
+}
+
+/** Mentor accepts: the Google Calendar event is created and the startup invited. */
+export function acceptMeetingRequest(id, { notetaker = false } = {}) {
+  return request(`/meeting-requests/${encodeURIComponent(id)}/accept`, { method: "POST", body: { notetaker } });
+}
+
+export function declineMeetingRequest(id, reason = "") {
+  return request(`/meeting-requests/${encodeURIComponent(id)}/decline`, { method: "POST", body: { reason } });
+}
+
 /* ------------------------------------------------------ Mentora Notetaker */
 
 /** `{meetings: [{id, title, start, end, status, participants, notes, emailed, ...}]}` the user created or was invited to. */

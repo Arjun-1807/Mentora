@@ -601,6 +601,21 @@ class MentorScheduleRequest(BookingSlot):
     notetaker: bool = False
 
 
+class MeetingRequestCreate(BookingSlot):
+    """A startup asks its mentor for a meeting at a given date and time."""
+
+    match_id: str = Field(..., min_length=1)
+    message: Optional[str] = Field(default=None, max_length=1000)
+
+
+class MeetingRequestAccept(BaseModel):
+    notetaker: bool = False
+
+
+class MeetingRequestDecline(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
 class CreateEventResponse(BaseModel):
     success: bool
     event_id: str

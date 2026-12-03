@@ -20,7 +20,7 @@ from app.config import settings
 from app.db.mongo import ensure_indexes
 from app.services import fireflies
 from app.services import notetaker as notetaker_service
-from app.routers import auth, calendar, email, evaluate, extract, feedback, health, match, mentor, notetaker, stats
+from app.routers import auth, calendar, email, evaluate, extract, feedback, health, match, mentor, meeting_requests, notetaker, stats
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,7 @@ app.include_router(mentor.router)
 app.include_router(evaluate.router)
 app.include_router(calendar.router)
 app.include_router(notetaker.router)
+app.include_router(meeting_requests.router)
 app.include_router(health.router)
 app.include_router(stats.router)
 
